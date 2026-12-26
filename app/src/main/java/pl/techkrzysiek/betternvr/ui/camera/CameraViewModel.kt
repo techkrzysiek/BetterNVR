@@ -40,7 +40,9 @@ class CameraViewModel(private val app: App, val ref: ChannelRef) : ViewModel() {
     val live = LiveController(viewModelScope, app.manager).apply { setAutoSubStream(false); setSource(ref) }
     val playback = PlaybackController(viewModelScope, app.manager)
 
-    private val _audioOn = MutableStateFlow(true)
+    private val settings = app.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
+    private val _audioOn = MutableStateFlow(settings.getBoolean(KEY_SOUND, true))
+    /** Sound of the camera; the choice is kept for every camera opened later. */
     val audioOn: StateFlow<Boolean> = _audioOn.asStateFlow()
     private val _recordDays = MutableStateFlow<Map<java.time.YearMonth, Set<LocalDate>>>(emptyMap())
     /** Days that have footage, per month (for the calendar dots). */
@@ -103,8 +105,8 @@ class CameraViewModel(private val app: App, val ref: ChannelRef) : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     init {
-        live.player.setAudio(true)
-        playback.player.setAudio(true)
+        live.player.setAudio(_audioOn.value)
+        playback.player.setAudio(_audioOn.value)
         viewModelScope.launch(Dispatchers.IO) {
             val client = runCatching { app.manager.client(ref.deviceId) }.getOrNull()
             val t = client?.currentTime() ?: LocalDateTime.now()
@@ -244,6 +246,7 @@ class CameraViewModel(private val app: App, val ref: ChannelRef) : ViewModel() {
     fun toggleAudio() {
         val on = !_audioOn.value
         _audioOn.value = on
+        settings.edit().putBoolean(KEY_SOUND, on).apply()
         live.player.setAudio(on)
         playback.player.setAudio(on)
     }
@@ -343,6 +346,8 @@ class CameraViewModel(private val app: App, val ref: ChannelRef) : ViewModel() {
     }
 
     companion object {
+        private const val KEY_SOUND = "cameraSound"
+
         fun eventsFromRecords(records: List<RecordFile>): List<EventSegment> = records.filter { it.kind != RecordKind.CONTINUOUS }.flatMap { r ->
             val types = buildSet {
                 r.events.forEach { e ->
