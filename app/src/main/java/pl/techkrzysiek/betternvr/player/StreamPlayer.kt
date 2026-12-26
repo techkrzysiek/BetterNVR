@@ -2,6 +2,7 @@ package pl.techkrzysiek.betternvr.player
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.net.Uri
 import android.os.Handler
 import android.os.HandlerThread
@@ -17,8 +18,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import pl.techkrzysiek.betternvr.media.AudioPlayer
+import pl.techkrzysiek.betternvr.media.CameraPlate
 import pl.techkrzysiek.betternvr.media.ClipRecorder
 import pl.techkrzysiek.betternvr.media.MediaSaver
+import pl.techkrzysiek.betternvr.media.PlateLayout
 import pl.techkrzysiek.betternvr.media.VideoDecoder
 import pl.techkrzysiek.betternvr.proto.DhavFrame
 import java.time.LocalDateTime
@@ -167,13 +170,18 @@ class StreamPlayer(private val live: Boolean) : VideoDecoder.Callback {
         return if (ok) v.uri else null
     }
 
-    suspend fun snapshot(context: Context, label: String): Uri? {
+    /** Saves the picture shown; with [plate], the camera name and the time of the picture are drawn on it. */
+    suspend fun snapshot(context: Context, label: String, plate: Boolean): Uri? {
         val view = surfaceView ?: return null
         val (w, h) = _videoSize.value
         val bw = if (w > 0) w else view.width
         val bh = if (h > 0) h else view.height
         if (bw <= 0 || bh <= 0) return null
-        val bitmap = copyPicture(view, bw, bh) ?: return null
+        var bitmap = copyPicture(view, bw, bh) ?: return null
+        if (plate) {
+            if (!bitmap.isMutable) bitmap = bitmap.copy(Bitmap.Config.ARGB_8888, true)
+            CameraPlate(context).draw(Canvas(bitmap), bitmap.height, label, _position.value?.let(PlateLayout::timeText))
+        }
         return MediaSaver.saveJpeg(context, bitmap, fileName(label))
     }
 

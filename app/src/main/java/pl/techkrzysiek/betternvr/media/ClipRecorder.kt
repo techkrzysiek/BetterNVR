@@ -8,6 +8,7 @@ import pl.techkrzysiek.betternvr.proto.AudioCodec
 import pl.techkrzysiek.betternvr.proto.DhavFrame
 import java.io.FileDescriptor
 import java.nio.ByteBuffer
+import java.time.LocalDateTime
 
 /**
  * Writes the received stream to MP4. Video and AAC audio are copied as they are; G.711 and PCM audio are
@@ -31,6 +32,12 @@ class ClipRecorder(fd: FileDescriptor) {
     private val info = MediaCodec.BufferInfo()
     var samples = 0
         private set
+
+    /** Position in the file and the recorder's clock at each keyframe written. */
+    val keyframeTimes = ArrayList<Pair<Long, LocalDateTime>>()
+
+    /** Position of the last picture written, in microseconds. */
+    val durationUs get() = lastVideoUs.coerceAtLeast(0)
 
     /** Frames held after the first keyframe until the first audio frame shows up (or ~1.5 s pass). */
     private val waiting = ArrayList<DhavFrame>()
@@ -121,6 +128,7 @@ class ClipRecorder(fd: FileDescriptor) {
         var us = timeUs(f.msCounter)
         if (us <= lastVideoUs) us = lastVideoUs + 1000
         lastVideoUs = us
+        if (f.isKey) f.time?.let { keyframeTimes.add(us to it) }
         info.set(0, data.size, us, if (f.isKey) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
         muxer.writeSampleData(videoTrack, ByteBuffer.wrap(data), info)
         samples++

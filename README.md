@@ -24,6 +24,7 @@
 
 - Live view in HD or SD with sound; snapshots and clips (always with sound)
 - Recordings on a timeline with motion, human, vehicle and alarm events, a calendar, 1×–8× speed and MP4 download
+- Camera name and time on snapshots and downloaded recordings; hold the button to save without them
 - Camera grid and multi-view (1 / 4 / 9 / 16)
 - PTZ, two-way talk and active deterrence (siren)
 - Pinch zoom, full screen, picture-in-picture
@@ -63,6 +64,10 @@ Needs JDK 17 or newer and the Android SDK (platform 35).
 
 [GPL-3.0](LICENSE). BetterNVR is an independent project, not affiliated with Dahua Technology;
 Dahua and DMSS are trademarks of their owners.
+
+The name and time on saved pictures are set in Poppins, under the
+[SIL Open Font License 1.1](licenses/Poppins-OFL.txt). The font of the time is a modified Poppins Medium:
+every digit has the width of the widest one and kerning is off, so a running clock keeps its width.
 
 ---
 

@@ -113,11 +113,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import pl.techkrzysiek.betternvr.R
 import pl.techkrzysiek.betternvr.data.ChannelRef
+import pl.techkrzysiek.betternvr.player.DownloadController
 import pl.techkrzysiek.betternvr.player.PlayerState
 import pl.techkrzysiek.betternvr.player.StreamPlayer
 import pl.techkrzysiek.betternvr.proto.EventSegment
 import pl.techkrzysiek.betternvr.proto.EventType
 import pl.techkrzysiek.betternvr.ui.SystemBars
+import pl.techkrzysiek.betternvr.ui.common.HoldIconButton
 import pl.techkrzysiek.betternvr.ui.common.LocalMessages
 import pl.techkrzysiek.betternvr.ui.common.LocalShareMessages
 import pl.techkrzysiek.betternvr.ui.common.RecordingTimer
@@ -396,10 +398,13 @@ private fun ActionRow(vm: CameraViewModel, mode: Mode, player: StreamPlayer, lab
     val clipFail = stringResource(R.string.clip_failed)
     val denied = stringResource(R.string.storage_permission)
     val gate = rememberStorageGate { message(denied) }
+    fun snapshot(plate: Boolean) = gate {
+        scope.launch { player.snapshot(context, label, plate)?.let { shareMessage(snapOk, it, "image/jpeg") } ?: message(snapFail) }
+    }
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = {
-            gate { scope.launch { player.snapshot(context, label)?.let { shareMessage(snapOk, it, "image/jpeg") } ?: message(snapFail) } }
-        }) { Icon(Icons.Filled.PhotoCamera, stringResource(R.string.snapshot)) }
+        HoldIconButton(onClick = { snapshot(plate = true) }, onHold = { snapshot(plate = false) }, holdLabel = stringResource(R.string.without_plate)) {
+            Icon(Icons.Filled.PhotoCamera, stringResource(R.string.snapshot))
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = {
                 gate {
@@ -421,19 +426,32 @@ private fun ActionRow(vm: CameraViewModel, mode: Mode, player: StreamPlayer, lab
     }
 }
 
-/** Save a stretch of the recording as MP4: from the current moment, chosen length or the current event. */
+/**
+ * Save a stretch of the recording as MP4: from the current moment, chosen length or the current event.
+ * A tap saves it with the camera name and time on the picture, a long press as the recorder stored it.
+ */
 @Composable
 private fun DownloadButton(vm: CameraViewModel, label: String) {
     val context = LocalContext.current
     val message = LocalMessages.current
     val shareMessage = LocalShareMessages.current
     val progress by vm.download.progress.collectAsState()
+    val drawingPlate by vm.download.drawingPlate.collectAsState()
     var asking by remember { mutableStateOf(false) }
+    var plate by remember { mutableStateOf(true) }
     val saved = stringResource(R.string.download_saved)
+    val savedPlain = stringResource(R.string.download_saved_plain)
     val failed = stringResource(R.string.download_failed)
     val denied = stringResource(R.string.storage_permission)
     val gate = rememberStorageGate { message(denied) }
-    IconButton(onClick = { if (progress == null) asking = true }) { Icon(Icons.Filled.Download, stringResource(R.string.download)) }
+    fun ask(withPlate: Boolean) {
+        if (progress != null) return
+        plate = withPlate
+        asking = true
+    }
+    HoldIconButton(onClick = { ask(withPlate = true) }, onHold = { ask(withPlate = false) }, holdLabel = stringResource(R.string.without_plate)) {
+        Icon(Icons.Filled.Download, stringResource(R.string.download))
+    }
     if (asking) {
         val pos = vm.playback.player.position.value ?: return
         val event = vm.currentEvent(pos)
@@ -443,9 +461,18 @@ private fun DownloadButton(vm: CameraViewModel, label: String) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.download_from, pos.format(STAMP)), style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        stringResource(if (plate) R.string.download_with_plate else R.string.download_without_plate),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     fun go(from: java.time.LocalDateTime, to: java.time.LocalDateTime) {
                         asking = false
-                        gate { vm.startDownload(context, from, to, label) { uri, err -> if (uri != null) shareMessage(saved, uri, "video/mp4") else if (err != "cancelled") message(failed) } }
+                        gate {
+                            vm.startDownload(context, from, to, label, plate) { uri, err ->
+                                if (uri != null) shareMessage(if (err == DownloadController.PLATE_FAILED) savedPlain else saved, uri, "video/mp4")
+                                else if (err != "cancelled") message(failed)
+                            }
+                        }
                     }
                     listOf(30L to "30 s", 60L to "1 min", 300L to "5 min", 900L to "15 min").forEach { (secs, text) ->
                         androidx.compose.material3.OutlinedButton(onClick = { go(pos, pos.plusSeconds(secs)) }, modifier = Modifier.fillMaxWidth()) { Text(text) }
@@ -464,7 +491,7 @@ private fun DownloadButton(vm: CameraViewModel, label: String) {
     progress?.let { p ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = {},
-            title = { Text(stringResource(R.string.download_progress)) },
+            title = { Text(stringResource(if (drawingPlate) R.string.download_plate_progress else R.string.download_progress)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())

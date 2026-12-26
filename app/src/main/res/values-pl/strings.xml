@@ -115,6 +115,11 @@
     <string name="download_progress">Pobieranie nagrania…</string>
     <string name="download_saved">Nagranie zapisane w Filmy/BetterNVR</string>
     <string name="download_failed">Nie udało się zapisać nagrania</string>
+    <string name="download_with_plate">Z nazwą kamery i czasem na obrazie. Przytrzymaj przycisk pobierania, żeby zapisać bez nich, co trwa krócej.</string>
+    <string name="download_without_plate">Bez nazwy kamery i czasu: obraz zostaje taki, jak zapisał go rejestrator.</string>
+    <string name="download_plate_progress">Dodawanie nazwy kamery…</string>
+    <string name="download_saved_plain">Nie udało się dodać nazwy kamery. Nagranie zapisane bez niej w Filmy/BetterNVR</string>
+    <string name="without_plate">Bez nazwy kamery</string>
     <string name="fullscreen_exit">Zamknij pełny ekran</string>
     <string name="pip">Obraz w obrazie</string>
     <string name="widget_name">Obraz z kamery</string>

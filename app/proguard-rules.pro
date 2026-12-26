@@ -1,1 +1,1 @@
-# No reflection-based libraries are used; keep defaults.
+# The libraries bring their own rules; nothing to add.

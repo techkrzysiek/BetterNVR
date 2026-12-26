@@ -71,8 +71,8 @@ class CameraViewModel(private val app: App, val ref: ChannelRef) : ViewModel() {
     val talk = pl.techkrzysiek.betternvr.player.TalkController(viewModelScope, app.manager, ref)
     val download = pl.techkrzysiek.betternvr.player.DownloadController(viewModelScope, app.manager)
 
-    fun startDownload(context: android.content.Context, from: LocalDateTime, to: LocalDateTime, label: String, onDone: (android.net.Uri?, String?) -> Unit) =
-        download.start(context, ref, playback.records.value, from, to, label, onDone)
+    fun startDownload(context: android.content.Context, from: LocalDateTime, to: LocalDateTime, label: String, plate: Boolean, onDone: (android.net.Uri?, String?) -> Unit) =
+        download.start(context, ref, playback.records.value, from, to, label, plate, onDone)
 
     /** Cycles 1× → 2× → 4× → 8×; sound only at normal speed. */
     fun cycleSpeed() {

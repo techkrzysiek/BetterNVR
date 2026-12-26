@@ -1,8 +1,8 @@
 import java.util.Properties
 
-// Version: "0.1.14" here; release builds get it from the git tag (-PappVersion=1.2.3 in .github/workflows/release.yml).
+// Version: "0.1.15" here; release builds get it from the git tag (-PappVersion=1.2.3 in .github/workflows/release.yml).
 // versionCode follows from it (major * 10000 + minor * 100 + patch), so every release installs over the previous one.
-val appVersion = (findProperty("appVersion") as String?)?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: "0.1.14"
+val appVersion = (findProperty("appVersion") as String?)?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: "0.1.15"
 val appVersionCode = (appVersion.split('.', '-').map { it.toIntOrNull() ?: 0 } + listOf(0, 0, 0)).let { it[0] * 10000 + it[1] * 100 + it[2] }
 
 // Over-the-air updates: the GitHub repository ("owner/name") whose releases the app checks. In GitHub Actions it is the
@@ -92,6 +92,11 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     // QR codes of recorders (offline, no Google services)
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+    // Encoding a saved recording again with the camera name drawn on the picture
+    val media3 = "1.5.1"
+    implementation("androidx.media3:media3-transformer:$media3")
+    implementation("androidx.media3:media3-effect:$media3")
+    implementation("androidx.media3:media3-common:$media3")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
