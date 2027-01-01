@@ -1,6 +1,7 @@
 package pl.techkrzysiek.betternvr.proto
 
 import java.time.LocalDateTime
+import kotlin.math.abs
 
 /** DHAV packs wall-clock time (recorder local time, no zone) into 32 bits. */
 object DhavTime {
@@ -21,7 +22,7 @@ class DhavFrame(
     val sequence: Int,
     /** Recorder local wall-clock time of the frame (1 s resolution). */
     val time: LocalDateTime?,
-    /** Free-running 16-bit millisecond counter. */
+    /** Free-running 16-bit millisecond counter, common to picture and sound (see [AudioCounter]). */
     val msCounter: Int,
     val payload: ByteArray,
     val videoCodec: VideoCodec?,
@@ -46,6 +47,40 @@ class DhavFrame(
 }
 
 /**
+ * Puts the sound on the millisecond counter of the picture. Recorders may count them separately, seconds apart and
+ * with another distance after each reconnect of the camera, while the order of frames in the stream stays right.
+ */
+class AudioCounter {
+    private var videoMs = -1
+    private var firstAfterVideo = -1
+    private var shift = 0
+
+    fun reset() {
+        videoMs = -1; firstAfterVideo = -1; shift = 0
+    }
+
+    fun video(ms: Int) {
+        videoMs = ms; firstAfterVideo = -1
+    }
+
+    /** Counter of a sound frame, moved onto the picture's counter when the two are more than [MAX_GAP_MS] apart. */
+    fun audio(ms: Int): Int {
+        if (videoMs < 0) return ms
+        if (firstAfterVideo < 0) firstAfterVideo = ms
+        // the sound goes on when the picture stops, so the last picture is moved by the sound played since
+        val expected = videoMs + distance(ms, firstAfterVideo)
+        if (abs(distance(ms - shift, expected)) > MAX_GAP_MS) shift = distance(ms, expected)
+        return Math.floorMod(ms - shift, 65536)
+    }
+
+    private fun distance(a: Int, b: Int) = Math.floorMod(a - b + 32768, 65536) - 32768
+
+    private companion object {
+        const val MAX_GAP_MS = 1000
+    }
+}
+
+/**
  * Incremental DHAV demuxer. Frames are validated against their "dhav" trailer; a damaged frame is
  * dropped and reported via [corruptFrames] so the decoder can wait for the next intact keyframe.
  */
@@ -61,9 +96,11 @@ class DhavParser {
     private var lastWidth = 0
     private var lastHeight = 0
     private var lastFps = 0
+    private val audioCounter = AudioCounter()
 
     fun reset() {
         start = 0; end = 0
+        audioCounter.reset()
     }
 
     fun feed(data: ByteArray, off: Int = 0, len: Int = data.size, out: (DhavFrame) -> Unit) {
@@ -177,8 +214,10 @@ class DhavParser {
             if (fps > 0) lastFps = fps else fps = lastFps
             if (videoCodec == null) videoCodec = sniffVideoCodec(payStart, payEnd)?.also { lastVideoCodec = it }
         }
+        if (isVideo) audioCounter.video(ms)
         return DhavFrame(
-            type = type, sequence = seq, time = DhavTime.unpack(date), msCounter = ms,
+            type = type, sequence = seq, time = DhavTime.unpack(date),
+            msCounter = if (type == DhavFrame.TYPE_AUDIO) audioCounter.audio(ms) else ms,
             payload = buf.copyOfRange(payStart, payEnd),
             videoCodec = if (isVideo) videoCodec else null, width = width, height = height, fps = fps,
             audioCodec = if (type == DhavFrame.TYPE_AUDIO) audioCodec else null, sampleRate = sampleRate, audioChannels = channels,
